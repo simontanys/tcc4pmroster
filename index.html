@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sunday Music Roster</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #182026;
+      --muted: #5c6b73;
+      --border: #dde3e8;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --ok: #0f766e;
+      --warn: #b45309;
+      --warn-bg: #fef3c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.03);
+    }
+    .auth-card {
+      max-width: 460px;
+      margin: 40px auto;
+      text-align: center;
+    }
+    h1, h2, h3 { margin: 0 0 8px; }
+    p.muted { color: var(--muted); margin: 0 0 16px; font-size: 0.95rem; }
+    .stack > * + * { margin-top: 12px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button:hover { background: #f1f5f9; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.full { width: 100%; }
+    button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 4px; text-align: left; }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    .field { margin-bottom: 12px; text-align: left; }
+    hr { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
+    .status-ok {
+      background: #ecfdf5;
+      color: var(--ok);
+      border: 1px solid #a7f3d0;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+    .warn-box {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border: 1px solid #fde68a;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      margin: 10px 0;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      background: #eef2ff;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 1. STARTING SCREEN: LOGIN & NEW USER SIGN UP -->
+    <section id="authScreen" class="card auth-card">
+      <h1>Sunday Music Roster</h1>
+      <p class="muted">Sign in with Google to submit requests, or view the roster without logging in.</p>
+
+      <div id="loginMainView" class="stack">
+        <button class="primary full" onclick="signInWithGoogle('login')">Sign in with Google</button>
+        <button class="full" onclick="showSignUpView()">New User Sign Up</button>
+        <hr />
+        <button class="full" onclick="openRosterView()">View Roster (No Login Required)</button>
+      </div>
+
+      <div id="signUpView" class="hidden">
+        <h3>New User Sign Up</h3>
+        <p class="muted">Link your Google account, then enter your email, name, and role.</p>
+
+        <button type="button" class="primary full" onclick="signInWithGoogle('signup')">
+          1. Link Google Account
+        </button>
+        <div id="linkedStatus" class="status-ok hidden"></div>
+
+        <div class="field" style="margin-top:12px;">
+          <label for="signupEmail">Email</label>
+          <input id="signupEmail" type="email" placeholder="name@example.com" />
+        </div>
+        <div class="field">
+          <label for="signupName">Full Name</label>
+          <input id="signupName" type="text" placeholder="Your full name" />
+        </div>
+        <div class="field">
+          <label for="signupRole">Role</label>
+          <select id="signupRole">
+            <option value="">Select your role...</option>
+            <optgroup label="Tech">
+              <option value="Sound">Sound</option>
+              <option value="Projection">Projection</option>
+              <option value="Stream">Stream</option>
+            </optgroup>
+            <optgroup label="Band">
+              <option value="Vocals">Vocals</option>
+              <option value="Guitar">Guitar</option>
+              <option value="Keys">Keys</option>
+              <option value="Bass">Bass</option>
+              <option value="Drums">Drums</option>
+            </optgroup>
+          </select>
+        </div>
+
+        <button class="primary full" onclick="completeSignUp()">2. Save Profile & Continue</button>
+        <button class="ghost full" onclick="showLoginView()">← Back to Login</button>
+      </div>
+    </section>
+
+    <!-- 2. PUBLIC ROSTER VIEW (NO LOGIN REQUIRED) -->
+    <section id="rosterScreen" class="card hidden">
+      <div class="between">
+        <div>
+          <h2>Upcoming Roster</h2>
+          <p class="muted">Read-only public view. Sign in to submit requests.</p>
+        </div>
+        <div class="row">
+          <button onclick="showLoginView()">Login / Sign Up</button>
+          <button id="btnRosterToRequests" class="primary hidden" onclick="openRequestsIfAuthed()">
+            Roster Request Page
+          </button>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Sunday</th>
+            <th>Role</th>
+            <th>Member</th>
+            <th>Streak</th>
+          </tr>
+        </thead>
+        <tbody id="rosterTableBody"></tbody>
+      </table>
+    </section>
+
+    <!-- 3. AUTHENTICATED ROSTER REQUEST PAGE -->
+    <section id="requestScreen" class="card hidden">
+      <div class="between">
+        <div>
+          <h2>Roster Request Page</h2>
+          <p id="userBadge" class="muted"></p>
+        </div>
+        <div class="row">
+          <button onclick="openRosterView()">View Roster</button>
+          <button onclick="signOutUser()">Sign Out</button>
+        </div>
+      </div>
+
+      <hr />
+
+      <form id="requestForm" onsubmit="submitRequest(event)">
+        <div class="row">
+          <div class="field" style="flex:1; min-width:180px;">
+            <label for="reqSunday">Sunday Date</label>
+            <input id="reqSunday" type="date" required />
+          </div>
+          <div class="field" style="flex:1; min-width:180px;">
+            <label for="reqRole">Role</label>
+            <select id="reqRole" required onchange="checkStreakWarning()">
+              <option value="Sound">Sound (Tech)</option>
+              <option value="Projection">Projection (Tech)</option>
+              <option value="Stream">Stream (Tech)</option>
+              <option value="Vocals">Vocals (Band)</option>
+              <option value="Guitar">Guitar (Band)</option>
+              <option value="Keys">Keys (Band)</option>
+              <option value="Bass">Bass (Band)</option>
+              <option value="Drums">Drums (Band)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="reqNotes">Notes / Swap Preference</label>
+          <textarea id="reqNotes" rows="2" placeholder="Optional availability notes..."></textarea>
+        </div>
+
+        <div id="streakWarning" class="warn-box hidden">
+          Heads up: 2-week consecutive streak limit applies to Tech and Band roles. Enter an Admin PIN below only if overriding.
+        </div>
+
+        <div class="field">
+          <label for="adminPin">Admin Override PIN (optional)</label>
+          <input id="adminPin" type="password" placeholder="Leave blank for normal request" />
+        </div>
+
+        <button class="primary" type="submit">Submit Request</button>
+      </form>
+
+      <div id="requestMessage" class="status-ok hidden" style="margin-top:14px;"></div>
+
+      <hr />
+      <h3>Submitted Requests</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Sunday</th>
+            <th>Member</th>
+            <th>Role</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="requestsTableBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    // Replace these two values with your Supabase project credentials
+    const SUPABASE_URL = 'https://cfrdqujazsaebortjjhl.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_5TgHeLl5A4Qjs3f5HuSNXA_mgeZVs1S';
+    const ADMIN_OVERRIDE_PIN = '1234'; // Change or validate server-side later
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Fallback sample roster so public view works immediately even before DB rows exist
+    const sampleRoster = [
+      { sunday: '2027-01-03', role: 'Sound', member: 'Assigned via DB', streak: '1/2 wks' },
+      { sunday: '2027-01-03', role: 'Projection', member: 'Assigned via DB', streak: '2/2 wks' },
+      { sunday: '2027-01-03', role: 'Guitar', member: 'Assigned via DB', streak: '1/2 wks' }
+    ];
+
+    function setScreen(activeId) {
+      ['authScreen', 'rosterScreen', 'requestScreen'].forEach((id) => {
+        document.getElementById(id).classList.toggle('hidden', id !== activeId);
+      });
+    }
+
+    function showLoginView() {
+      document.getElementById('loginMainView').classList.remove('hidden');
+      document.getElementById('signUpView').classList.add('hidden');
+      setScreen('authScreen');
+    }
+
+    function showSignUpView() {
+      document.getElementById('loginMainView').classList.add('hidden');
+      document.getElementById('signUpView').classList.remove('hidden');
+      setScreen('authScreen');
+    }
+
+    async function openRosterView() {
+      setScreen('rosterScreen');
+      const { data: { session } } = await sb.auth.getSession();
+      document.getElementById('btnRosterToRequests').classList.toggle('hidden', !session?.user);
+      renderRoster(sampleRoster);
+    }
+
+    async function openRequestPage(user) {
+      setScreen('requestScreen');
+      document.getElementById('btnRosterToRequests').classList.remove('hidden');
+
+      let displayName = user.user_metadata?.full_name || user.email;
+      let roleLabel = '';
+
+      try {
+        const { data: profile } = await sb
+          .from('members')
+          .select('name, role')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profile?.name) displayName = profile.name;
+        if (profile?.role) {
+          roleLabel = ` · Role: ${profile.role}`;
+          document.getElementById('reqRole').value = profile.role;
+        }
+      } catch (_) {}
+
+      document.getElementById('userBadge').textContent = `Signed in as ${displayName} (${user.email})${roleLabel}`;
+      checkStreakWarning();
+      loadRequests();
+    }
+
+    async function openRequestsIfAuthed() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (session?.user) openRequestPage(session.user);
+      else showLoginView();
+    }
+
+    async function signInWithGoogle(mode) {
+      sessionStorage.setItem('roster_auth_mode', mode);
+      const redirectTo = window.location.origin + window.location.pathname;
+      const { error } = await sb.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo }
+      });
+      if (error) alert('Google Sign-In error: ' + error.message);
+    }
+
+    async function completeSignUp() {
+      const email = document.getElementById('signupEmail').value.trim();
+      const name = document.getElementById('signupName').value.trim();
+      const role = document.getElementById('signupRole').value.trim();
+
+      if (!email || !name || !role) {
+        alert('Please enter your email, full name, and role.');
+        return;
+      }
+
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) {
+        alert('Please click "1. Link Google Account" first.');
+        return;
+      }
+
+      const { error } = await sb.from('members').upsert({
+        id: session.user.id,
+        email,
+        name,
+        role,
+        google_email: session.user.email
+      }, { onConflict: 'id' });
+
+      if (error) {
+        alert('Could not save member profile: ' + error.message);
+        return;
+      }
+
+      sessionStorage.removeItem('roster_auth_mode');
+      openRequestPage(session.user);
+    }
+
+    async function signOutUser() {
+      await sb.auth.signOut();
+      document.getElementById('btnRosterToRequests').classList.add('hidden');
+      showLoginView();
+    }
+
+    function checkStreakWarning() {
+      const role = document.getElementById('reqRole').value;
+      const show = ['Sound', 'Projection', 'Stream', 'Vocals', 'Guitar', 'Keys', 'Bass', 'Drums'].includes(role);
+      document.getElementById('streakWarning').classList.toggle('hidden', !show);
+    }
+
+    async function submitRequest(event) {
+      event.preventDefault();
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session?.user) {
+        showLoginView();
+        return;
+      }
+
+      const sunday = document.getElementById('reqSunday').value;
+      const role = document.getElementById('reqRole').value;
+      const notes = document.getElementById('reqNotes').value.trim();
+      const pin = document.getElementById('adminPin').value.trim();
+
+      let status = 'Pending';
+      if (pin) {
+        if (pin !== ADMIN_OVERRIDE_PIN) {
+          alert('Invalid Admin Override PIN.');
+          return;
+        }
+        status = 'Admin Override Approved';
+      }
+
+      const { error } = await sb.from('roster_requests').insert({
+        user_id: session.user.id,
+        member_email: session.user.email,
+        sunday_date: sunday,
+        role,
+        notes,
+        status
+      });
+
+      const msg = document.getElementById('requestMessage');
+      if (error) {
+        msg.textContent = 'Request failed: ' + error.message;
+        msg.classList.remove('hidden');
+        return;
+      }
+
+      msg.textContent = `Submitted ${role} request for ${sunday} (${status}).`;
+      msg.classList.remove('hidden');
+      document.getElementById('reqNotes').value = '';
+      document.getElementById('adminPin').value = '';
+      loadRequests();
+    }
+
+    async function loadRequests() {
+      const tbody = document.getElementById('requestsTableBody');
+      const { data, error } = await sb
+        .from('roster_requests')
+        .select('sunday_date, member_email, role, status')
+        .order('sunday_date', { ascending: true });
+
+      if (error || !data) {
+        tbody.innerHTML = '<tr><td colspan="4">Connect the roster_requests table in Supabase to view saved requests.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map((r) => `
+        <tr>
+          <td>${r.sunday_date}</td>
+          <td>${r.member_email}</td>
+          <td><span class="badge">${r.role}</span></td>
+          <td>${r.status}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderRoster(rows) {
+      const tbody = document.getElementById('rosterTableBody');
+      tbody.innerHTML = rows.map((r) => `
+        <tr>
+          <td>${r.sunday}</td>
+          <td><span class="badge">${r.role}</span></td>
+          <td>${r.member}</td>
+          <td>${r.streak}</td>
+        </tr>
+      `).join('');
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const { data: { session } } = await sb.auth.getSession();
+      const mode = sessionStorage.getItem('roster_auth_mode');
+
+      if (session?.user) {
+        if (mode === 'signup') {
+          showSignUpView();
+          document.getElementById('signupEmail').value = session.user.email || '';
+          const linked = document.getElementById('linkedStatus');
+          linked.textContent = `Linked Google account: ${session.user.email}`;
+          linked.classList.remove('hidden');
+        } else {
+          openRequestPage(session.user);
+        }
+      } else {
+        showLoginView();
+      }
+    });
+  </script>
+</body>
+</html>
